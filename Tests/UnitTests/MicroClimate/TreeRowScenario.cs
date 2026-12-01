@@ -20,7 +20,8 @@ internal sealed class TreeRowScenario
     public MicroClimate MicroClimate { get; }
     public MockWeather Weather { get; }
 
-    public TreeRowScenario(double rowWidth, double alleyWidth, TreeRowCanopy tree, IModel alleyVegetation)
+    public TreeRowScenario(double rowWidth, double alleyWidth, IModel tree, IModel alleyVegetation,
+                           double length = 20, bool alleyFirst = false)
     {
         var clock = new MockClock { Name = "Clock", Today = new DateTime(2025, 1, 15) };
         Weather = new MockWeather
@@ -42,14 +43,15 @@ internal sealed class TreeRowScenario
             NightInterceptionFraction = 0.5,
             Children = new List<IModel> { new AtmosphericPotentialEvaporation { Name = "AtmosphericPotentialEvaporation" } }
         };
-        Row = CreateZone("Row", rowWidth, tree);
-        Alley = CreateZone("Alley", alleyWidth, alleyVegetation);
+        Row = CreateZone("Row", length, rowWidth, tree);
+        Alley = CreateZone("Alley", length, alleyWidth, alleyVegetation);
 
         simulation = new Simulation
         {
             Name = "Simulation",
-            Children = new List<IModel> { clock, Weather, new MockSummary { Name = "Summary" }, MicroClimate, Row, Alley }
+            Children = new List<IModel> { clock, Weather, new MockSummary { Name = "Summary" }, MicroClimate }
         };
+        simulation.Children.AddRange(alleyFirst ? new[] { Alley, Row } : new[] { Row, Alley });
         Node.Create(simulation);
         new Links().Resolve(simulation, allLinks: true);
     }
@@ -72,9 +74,9 @@ internal sealed class TreeRowScenario
         };
     }
 
-    private static RectangularZone CreateZone(string name, double width, IModel vegetation)
+    private static RectangularZone CreateZone(string name, double length, double width, IModel vegetation)
     {
-        var zone = new RectangularZone(20, width)
+        var zone = new RectangularZone(length, width)
         {
             Name = name,
             CanopyType = "TreeRow",
