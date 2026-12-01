@@ -20,7 +20,7 @@ internal sealed class TreeRowScenario
     public MicroClimate MicroClimate { get; }
     public MockWeather Weather { get; }
 
-    public TreeRowScenario(double rowWidth, double alleyWidth, IModel tree, IModel alleyVegetation,
+    public TreeRowScenario(double rowWidth, double? alleyWidth, IModel tree, IModel alleyVegetation,
                            double length = 20, bool alleyFirst = false)
     {
         var clock = new MockClock { Name = "Clock", Today = new DateTime(2025, 1, 15) };
@@ -44,14 +44,18 @@ internal sealed class TreeRowScenario
             Children = new List<IModel> { new AtmosphericPotentialEvaporation { Name = "AtmosphericPotentialEvaporation" } }
         };
         Row = CreateZone("Row", length, rowWidth, tree);
-        Alley = CreateZone("Alley", length, alleyWidth, alleyVegetation);
-
         simulation = new Simulation
         {
             Name = "Simulation",
             Children = new List<IModel> { clock, Weather, new MockSummary { Name = "Summary" }, MicroClimate }
         };
-        simulation.Children.AddRange(alleyFirst ? new[] { Alley, Row } : new[] { Row, Alley });
+        if (alleyWidth is double width)
+        {
+            Alley = CreateZone("Alley", length, width, alleyVegetation);
+            simulation.Children.AddRange(alleyFirst ? new[] { Alley, Row } : new[] { Row, Alley });
+        }
+        else
+            simulation.Children.Add(Row);
         Node.Create(simulation);
         new Links().Resolve(simulation, allLinks: true);
     }

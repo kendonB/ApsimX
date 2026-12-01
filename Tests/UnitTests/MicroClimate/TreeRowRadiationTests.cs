@@ -17,6 +17,23 @@ public class TreeRowRadiationTests
     }
 
     [Test]
+    public void FullWidthCrownInterceptsHalfTheLightInARowWithoutAnAlleyZone()
+    {
+        var crown = CreateTree(crownWidth: 2000, leafy: true);
+        crown.CoverGreen = 0.5;
+        var scenario = new TreeRowScenario(rowWidth: 2, alleyWidth: null, tree: crown, alleyVegetation: null, length: 2);
+
+        scenario.RunEnergyBalance();
+
+        // The only soil surface is 4 m². Of the incident 80 MJ, 40 MJ reaches the soil.
+        Assert.Multiple(() =>
+        {
+            Assert.That(InterceptedRadiation(crown), Is.EqualTo(40).Within(1e-8));
+            Assert.That(scenario.MicroClimate.SurfaceRS, Is.EqualTo(new[] { 10.0 }).Within(1e-8));
+        });
+    }
+
+    [Test]
     public void ATreeCrownAboveBareGroundInterceptsRadiation()
     {
         var tree = CreateTree(3000, leafy: true);
