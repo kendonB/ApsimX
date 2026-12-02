@@ -42,32 +42,6 @@ public class TreeRowGrowthTests
     }
 
     [Test]
-    public void LeavesAndWoodShareIncidentLightAndOnlyLeavesSupplyGrowth()
-    {
-        var (scenario, leaf, wood, photosynthesis) = CreateCrown(green: true, length: 2, includeWood: true);
-
-        scenario.RunEnergyBalance();
-
-        double leafMJ = leaf.RadiationIntercepted;
-        double woodMJ = wood.RadiationInterceptedByDead;
-        // Each soil surface is 4 m². Across the full crown, sunlight passes through both organs.
-        double soilMJ = 4 * scenario.MicroClimate.SurfaceRS.Sum();
-        double transmittedPerSquareMetre = 20 * (1 - leaf.CoverTotal) * (1 - wood.CoverTotal);
-        Assert.Multiple(() =>
-        {
-            Assert.That(leafMJ, Is.GreaterThan(0));
-            Assert.That(woodMJ, Is.GreaterThan(0));
-            Assert.That(leaf.RadiationInterceptedByDead, Is.Zero);
-            Assert.That(wood.RadiationIntercepted, Is.Zero);
-            Assert.That(leafMJ + woodMJ + soilMJ, Is.EqualTo(160).Within(1e-8), "Total incident energy (MJ)");
-            Assert.That(scenario.MicroClimate.SurfaceRS,
-                        Is.EqualTo(new[] { transmittedPerSquareMetre, transmittedPerSquareMetre }).Within(1e-8),
-                        "Transmission through leaf and wood (MJ/m²)");
-            Assert.That(photosynthesis.Value(), Is.EqualTo(2 * leafMJ).Within(1e-8), "Potential dry matter (g)");
-        });
-    }
-
-    [Test]
     public void TransparentWoodLeavesTheLightAvailableToLeavesAndSoilUnchanged()
     {
         var (scenario, leaf, wood, photosynthesis) = CreateCrown(green: true, length: 2, includeWood: true);

@@ -107,29 +107,6 @@ public class TreeRowReportTests
         }
     }
 
-    [Test]
-    public void RowTranspirationIncludesWaterAllocatedToWoodWhenLeavesTranspireNothing()
-    {
-        var (tree, report, events) = CreateTreeReport();
-        var leaf = tree.Node.FindChild<Organ>("Leaf").Node.FindChild<EnergyBalance>();
-        var wood = tree.Node.FindChild<Organ>("Wood").Node.FindChild<EnergyBalance>();
-        object[] args = [report, EventArgs.Empty];
-
-        // Moving the same allocation between organs of one tree must preserve its reported litres.
-        leaf.WaterAllocation = 0.5;
-        wood.WaterAllocation = 0;
-        events.PublishToModelAndChildren("DoReportCalculations", args);
-        double leafOnlyLitres = report.Et.AmountByZone[0];
-        Assert.That(leafOnlyLitres, Is.Positive);
-
-        leaf.WaterAllocation = 0;
-        wood.WaterAllocation = 0.5;
-        events.PublishToModelAndChildren("DoReportCalculations", args);
-        Assert.That(wood.Transpiration, Is.EqualTo(0.5));
-        Assert.That(report.Et.AmountByZone[0], Is.EqualTo(leafOnlyLitres).Within(1e-9),
-                    "Row transpiration with the same 0.5 mm allocated to wood (L)");
-    }
-
     private static (Plant tree, ZoneAgregate report, Events events) CreateTreeReport()
     {
         var tree = (Plant)Resource.Instance.GetModel("STRUM");

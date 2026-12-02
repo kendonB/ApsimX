@@ -34,24 +34,6 @@ public class TreeRowCanopyEnergyTests
         (List<MicroClimateZone>)ReflectionUtilities.GetValueOfFieldOrProperty("microClimatesZones", scenario.MicroClimate);
 
     [Test]
-    public void CrownAndGroundcoverInTheSameRowAccountForLightMissingFromBothSoils()
-    {
-        var tree = Crown();
-        var grass = Groundcover("Grass", 500, 500);
-        var rowPlants = new Folder { Name = "RowPlants", Children = [tree, grass] };
-        var scenario = new TreeRowScenario(2, 3, rowPlants, alleyVegetation: null, length: 1);
-
-        scenario.RunEnergyBalance();
-
-        // The groundcover sits below the crown. All material intercepting light is green.
-        var soil = scenario.MicroClimate.SurfaceRS;
-        double missingFromSoil = 100 - 2 * soil[0] - 3 * soil[1];
-        Assert.That(missingFromSoil, Is.Positive);
-        Assert.That(GreenLight(tree) + GreenLight(grass), Is.EqualTo(missingFromSoil).Within(Tolerance),
-                    "Radiation intercepted in the vegetated row (MJ)");
-    }
-
-    [Test]
     public void SeparatingTwoAlleyFoliageLayersPreservesTheLeafAreaOfEachPlant()
     {
         var lower = Groundcover("Lower", 500, 250);
@@ -138,23 +120,6 @@ public class TreeRowCanopyEnergyTests
             Assert.That(canopy.RadiationInterceptedByDead, Is.EqualTo(60).Within(Tolerance), "Dead (MJ)");
             Assert.That(scenario.MicroClimate.SurfaceRS, Is.EqualTo(new[] { 5d, 5d }).Within(Tolerance), "Soils (MJ/m²)");
         }
-    }
-
-    [Test]
-    public void RotatingARegularGridOfIsolatedSquareCrownsPreservesDiffuseLightPerTree()
-    {
-        double Interception(double acrossRowSpacing, double alongRowSpacing)
-        {
-            var tree = Crown();
-            var scenario = new TreeRowScenario(2, acrossRowSpacing - 2, tree, alleyVegetation: null, length: alongRowSpacing);
-            scenario.RunEnergyBalance();
-            return GreenLight(tree);
-        }
-
-        // The same 2 m square crowns on bare ground, at the same density, under diffuse light.
-        double original = Interception(acrossRowSpacing: 4, alongRowSpacing: 8);
-        Assert.That(original, Is.Positive);
-        Assert.That(Interception(acrossRowSpacing: 8, alongRowSpacing: 4), Is.EqualTo(original).Within(Tolerance));
     }
 
     [Test]

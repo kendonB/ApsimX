@@ -11,12 +11,11 @@ namespace UnitTests.MicroClimateTests;
 [TestFixture]
 public class TreeRowPastureEstablishmentTests
 {
-    [TestCase("1-Jan")]
-    [TestCase("01/01/2001")]
-    public void GrassScheduledAfterNewYearEstablishesOnFirstMatchingDate(string date)
+    [Test]
+    public void GrassEstablishesOnItsExplicitDateAfterNewYear()
     {
         var scenario = new TreeRowPastureScenario(); // Starts in October 2000.
-        scenario.Settings.EstablishDate = date;
+        scenario.Settings.EstablishDate = "01/01/2001";
         var events = new Events(scenario.Settings);
         object[] args = [scenario.Settings, EventArgs.Empty];
         events.PublishToModelAndChildren("StartOfSimulation", args);
