@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using APSIM.Core;
 using Models;
 using Models.Core;
+using Models.Functions;
 using Models.Interfaces;
+using Models.PMF;
 using Models.Soils;
 using Models.WaterModel;
 using Models.Zones;
@@ -64,10 +67,27 @@ internal sealed class TreeRowScenario
 
     public void RunEnergyBalance()
     {
-        var events = new Events(simulation);
-        var args = new object[] { simulation, EventArgs.Empty };
-        events.PublishToModelAndChildren("StartOfSimulation", args);
-        events.PublishToModelAndChildren("DoEnergyArbitration", args);
+        new Events(simulation).PublishToModelAndChildren("StartOfSimulation", [simulation, EventArgs.Empty]);
+        RunDailyEnergyArbitration();
+    }
+
+    public void RunDailyEnergyArbitration()
+    {
+        new Events(simulation).PublishToModelAndChildren("DoEnergyArbitration", [simulation, EventArgs.Empty]);
+    }
+
+    public static Plant CreateGreenPasture(out EnergyBalance canopy)
+    {
+        var grass = (Plant)Resource.Instance.GetModel("SPRUM");
+        var leaf = grass.Children.Single(child => child.Name == "Leaf");
+        canopy = leaf.Children.OfType<EnergyBalance>().Single();
+        grass.Children = [leaf];
+        leaf.Children = [canopy];
+        canopy.Children = [new Constant("GreenCover", 0.5), new Constant("StomatalConductanceCO2Modifier", 1)];
+        canopy.Height = canopy.Depth = 500;
+        canopy.LAI = 1;
+        canopy.R50 = 100;
+        return grass;
     }
 
     private static WaterBalance CreateSoilWater()

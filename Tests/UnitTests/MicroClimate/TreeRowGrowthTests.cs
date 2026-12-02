@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using APSIM.Core;
+using Models.Core;
 using Models.Functions;
 using Models.Functions.SupplyFunctions;
 using Models.PMF;
@@ -83,8 +84,31 @@ public class TreeRowGrowthTests
         });
     }
 
+    [Test]
+    public void LosingTreeLeavesIncreasesLightInterceptedByAlleyGrassWhileWoodStillInterceptsLight()
+    {
+        var grass = TreeRowScenario.CreateGreenPasture(out var grassCanopy);
+        var (scenario, leaf, wood, _) = CreateCrown(green: true, length: 2, includeWood: true, alleyVegetation: grass);
+        scenario.RunEnergyBalance();
+        double shadedGrassMJ = grassCanopy.RadiationIntercepted;
+        Assert.That(leaf.RadiationIntercepted, Is.Positive, "Leaf interception before leaf fall (MJ)");
+        Assert.That(shadedGrassMJ, Is.Positive, "Grass interception before leaf fall (MJ)");
+
+        // Apply leaf fall to the same orchard, holding incident radiation, wood and grass cover fixed.
+        leaf.LAI = 0;
+        scenario.RunDailyEnergyArbitration();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(leaf.RadiationIntercepted, Is.Zero.Within(1e-8), "Leaf interception after leaf fall (MJ)");
+            Assert.That(wood.RadiationInterceptedByDead, Is.Positive, "Wood interception after leaf fall (MJ)");
+            Assert.That(grassCanopy.RadiationIntercepted, Is.GreaterThan(shadedGrassMJ),
+                        "Alley grass should receive more light after leaf fall");
+        });
+    }
+
     private static (TreeRowScenario, EnergyBalance, EnergyBalance, RUEModel) CreateCrown(
-        bool green, double length, bool includeWood = false)
+        bool green, double length, bool includeWood = false, IModel alleyVegetation = null)
     {
         // Keep the STRUM Leaf.Canopy and Leaf.Photosynthesis models and their configured radiation reference.
         var tree = (Plant)Resource.Instance.GetModel("STRUM");
@@ -126,7 +150,7 @@ public class TreeRowGrowthTests
             woodCanopy.KDead = woodCanopy.Children.OfType<Constant>().Single(f => f.Name == "DeadExtinctionCoefficient").Value();
         }
 
-        var scenario = new TreeRowScenario(2, 2, tree, alleyVegetation: null, length: length);
+        var scenario = new TreeRowScenario(2, 2, tree, alleyVegetation, length: length);
         return (scenario, canopy, woodCanopy, photosynthesis);
     }
 }

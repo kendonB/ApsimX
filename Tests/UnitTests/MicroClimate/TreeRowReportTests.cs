@@ -1,8 +1,6 @@
 using System;
-using System.Linq;
 using APSIM.Core;
 using Models.Core;
-using Models.Functions;
 using Models.PMF;
 using Models.Zones;
 using NUnit.Framework;
@@ -16,15 +14,7 @@ public class TreeRowReportTests
     [Test]
     public void ReportedGreenAlleyInterceptionAccountsForLightMissingFromBothSoils()
     {
-        var grass = (Plant)Resource.Instance.GetModel("SPRUM");
-        var leaf = grass.Children.Single(child => child.Name == "Leaf");
-        var canopy = leaf.Children.OfType<EnergyBalance>().Single();
-        grass.Children = [leaf];
-        leaf.Children = [canopy];
-        canopy.Children = [new Constant("GreenCover", 0.5), new Constant("StomatalConductanceCO2Modifier", 1)];
-        canopy.Height = canopy.Depth = 500;
-        canopy.LAI = 1;
-        canopy.R50 = 100;
+        var grass = TreeRowScenario.CreateGreenPasture(out _);
 
         var tree = new TreeRowCanopy { Name = "TransparentTree", Height = 3000, Depth = 2000, Width = 2000 };
         var report = new ZoneAgregate { Name = "ZoneAgregate" };
