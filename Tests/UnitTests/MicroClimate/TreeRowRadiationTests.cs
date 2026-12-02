@@ -18,6 +18,29 @@ public class TreeRowRadiationTests
     }
 
     [Test]
+    public void TransparentAlleyCanopyPreservesLightAtBothSoilSurfaces()
+    {
+        var bare = new TreeRowScenario(2, 3, CreateTree(2000, leafy: false), alleyVegetation: null, length: 1);
+        var tree = CreateTree(2000, leafy: false);
+        var crop = new TreeRowCanopy { Name = "AlleyCrop", Height = 500, Depth = 500, LAI = 0, CoverGreen = 0 };
+        var planted = new TreeRowScenario(2, 3, tree, crop, length: 1);
+
+        bare.RunEnergyBalance();
+        planted.RunEnergyBalance();
+
+        double[] bareSoil = bare.MicroClimate.SurfaceRS;
+        double[] plantedSoil = planted.MicroClimate.SurfaceRS;
+        Assert.That(bareSoil, Is.EqualTo(new[] { 20.0, 20.0 }).Within(1e-8), "Bare-alley control (MJ/m²)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(InterceptedRadiation(crop), Is.Zero.Within(1e-8), "Alley crop interception (MJ)");
+            Assert.That(plantedSoil[0], Is.EqualTo(bareSoil[0]).Within(1e-8), "Row soil (MJ/m²)");
+            Assert.That(plantedSoil[1], Is.EqualTo(bareSoil[1]).Within(1e-8), "Alley soil (MJ/m²)");
+            AssertRadiationBalance(planted, tree, crop);
+        }
+    }
+
+    [Test]
     public void GrassInTheAlleyConservesLightWhenTheTreeRowIsEmpty()
     {
         var grass = TreeRowScenario.CreateGreenPasture(out var grassCanopy);
