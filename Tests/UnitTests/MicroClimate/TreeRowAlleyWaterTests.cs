@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
-using APSIM.Core;
+using APSIM.Shared.Utilities;
+using Models;
 using Models.Core;
 using Models.PMF;
 using Models.Soils.Arbitrator;
@@ -19,15 +21,13 @@ public class TreeRowAlleyWaterTests
     [SetUp]
     public void SupplyHalfTheWaterDemandedByTheAlleyPasture()
     {
-        var pasture = (Plant)Resource.Instance.GetModel("SPRUM");
-        var leaf = pasture.Children.Single(child => child.Name == "Leaf");
-        canopy = leaf.Children.OfType<EnergyBalance>().Single();
-        arbitrator = pasture.Children.OfType<RootUptakesArbitrator>().Single();
-        pasture.Children = [new Cultivar { Name = "TestCultivar" }, leaf, arbitrator];
-        leaf.Children = [canopy];
+        var pasture = TreeRowScenario.CreateGreenPasture(out canopy);
+        arbitrator = new RootUptakesArbitrator { Name = "RootUptakesArbitrator" };
+        pasture.Children.AddRange([new Cultivar { Name = "TestCultivar" }, arbitrator]);
 
         report = new ZoneAgregate { Name = "ZoneAgregate" };
-        var scenario = new TreeRowScenario(rowWidth: 2, alleyWidth: 3, tree: null, alleyVegetation: pasture,
+        var tree = new TreeRowCanopy { Name = "TransparentTree", Height = 3000, Depth = 2000, Width = 2000 };
+        var scenario = new TreeRowScenario(rowWidth: 2, alleyWidth: 3, tree: tree, alleyVegetation: pasture,
                                            length: 1, report: report);
         object[] args = [pasture, EventArgs.Empty];
         var plantEvents = new Events(arbitrator);
@@ -35,9 +35,12 @@ public class TreeRowAlleyWaterTests
         plantEvents.PublishToModelAndChildren("Commencing", args);
         pasture.Sow("TestCultivar", population: 1, depth: 20, rowSpacing: 250);
 
-        // MicroClimate supplies both values in mm. The pasture occupies 3 m² of the 5 m² cell.
-        canopy.PotentialEP = 2;
-        canopy.WaterDemand = 2;
+        scenario.RunEnergyBalance();
+        var zones = (List<MicroClimateZone>)ReflectionUtilities.GetValueOfFieldOrProperty("microClimatesZones", scenario.MicroClimate);
+        var alleyClimate = zones.Single(zone => zone.Zone == scenario.Alley);
+        // Prescribe 2 mm for the single grass layer, before MicroClimate publishes demand to the canopy.
+        alleyClimate.Canopies.Single().PET[0] = 2;
+        alleyClimate.SetCanopyEnergyTerms();
         var soil = new SoilState([scenario.Row, scenario.Alley], pasture.Node);
         arbitrator.GetWaterUptakeEstimates(soil);
 
