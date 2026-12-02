@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using APSIM.Core;
 using Models.Core;
 using Models.Functions.SupplyFunctions;
 using Models.PMF;
