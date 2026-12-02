@@ -1,4 +1,5 @@
 using System.Linq;
+using Models.Interfaces;
 using NUnit.Framework;
 
 namespace UnitTests.MicroClimateTests;
@@ -14,6 +15,23 @@ public class TreeRowRadiationTests
         scenario.RunEnergyBalance();
 
         Assert.That(scenario.MicroClimate.SurfaceRS, Is.EqualTo(new[] { scenario.Weather.Radn, scenario.Weather.Radn }));
+    }
+
+    [Test]
+    public void GrassInTheAlleyConservesLightWhenTheTreeRowIsEmpty()
+    {
+        var grass = TreeRowScenario.CreateGreenPasture(out var grassCanopy);
+        var scenario = new TreeRowScenario(rowWidth: 2, alleyWidth: 3, tree: null, alleyVegetation: grass, length: 1);
+
+        scenario.RunEnergyBalance();
+
+        // The 2 m² row and 3 m² alley receive 100 MJ, and only the grass intercepts light.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(grassCanopy.RadiationIntercepted, Is.Positive, "Green grass interception (MJ)");
+            Assert.That(scenario.MicroClimate.SurfaceRS, Is.All.GreaterThanOrEqualTo(0.0), "Soil surface radiation (MJ/m²)");
+            AssertRadiationBalance(scenario, grassCanopy);
+        }
     }
 
     [Test]
@@ -127,12 +145,12 @@ public class TreeRowRadiationTests
         };
     }
 
-    private static double InterceptedRadiation(TreeRowCanopy canopy)
+    private static double InterceptedRadiation(ICanopy canopy)
     {
         return canopy.LightProfile.Sum(layer => layer.AmountOnGreen + layer.AmountOnDead);
     }
 
-    private static void AssertRadiationBalance(TreeRowScenario scenario, params TreeRowCanopy[] canopies)
+    private static void AssertRadiationBalance(TreeRowScenario scenario, params ICanopy[] canopies)
     {
         double rowArea = scenario.Row.Length * scenario.Row.Width;
         double alleyArea = scenario.Alley.Length * scenario.Alley.Width;
