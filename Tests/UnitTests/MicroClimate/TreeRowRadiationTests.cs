@@ -63,6 +63,33 @@ public class TreeRowRadiationTests
         AssertRadiationBalance(wide, wideTree);
     }
 
+    [Test]
+    public void MovingTheBareAlleyBoundaryUnderTheCrownPreservesTreeAndSoilLight()
+    {
+        // Same 7 × 7 m orchard cell and 3 m crown in both layouts. Only the soil boundary moves.
+        (double treeMJ, double soilMJ) MeasureLight(double rowWidth, double alleyWidth)
+        {
+            var tree = CreateTree(crownWidth: 3000, leafy: true);
+            tree.Height = 3500;
+            tree.Depth = 2500;
+            var scenario = new TreeRowScenario(rowWidth, alleyWidth, tree, alleyVegetation: null, length: 7);
+            scenario.RunEnergyBalance();
+            var surface = scenario.MicroClimate.SurfaceRS;
+            return (InterceptedRadiation(tree), 7 * (rowWidth * surface[0] + alleyWidth * surface[1]));
+        }
+
+        var insideRow = MeasureLight(rowWidth: 6.3, alleyWidth: 0.7);
+        var overAlley = MeasureLight(rowWidth: 2, alleyWidth: 5);
+
+        Assert.That(insideRow.treeMJ, Is.GreaterThan(0).And.LessThan(980));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(insideRow.treeMJ + insideRow.soilMJ, Is.EqualTo(980).Within(1e-8), "Incident light (MJ)");
+            Assert.That(overAlley.treeMJ, Is.EqualTo(insideRow.treeMJ).Within(1e-8), "Tree interception (MJ)");
+            Assert.That(overAlley.soilMJ, Is.EqualTo(insideRow.soilMJ).Within(1e-8), "Both soil surfaces (MJ)");
+        }
+    }
+
     [TestCase(2, 3, true)]
     [TestCase(4, 4, true)]
     [TestCase(2, 3, false)]
