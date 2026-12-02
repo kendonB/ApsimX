@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using APSIM.Core;
+using APSIM.Shared.Utilities;
 using Models;
 using Models.Core;
 using Models.Functions;
 using Models.Interfaces;
 using Models.PMF;
+using Models.PMF.SimplePlantModels;
 using Models.Soils;
 using Models.WaterModel;
 using Models.Zones;
@@ -74,6 +76,37 @@ internal sealed class TreeRowScenario
     public void RunDailyEnergyArbitration()
     {
         new Events(simulation).PublishToModelAndChildren("DoEnergyArbitration", [simulation, EventArgs.Empty]);
+    }
+
+    public static Plant EstablishTree(StrumTreeInstance tree, RectangularZone row, RectangularZone alley)
+    {
+        var plant = Utilities.GetModelFromResource<Plant>("STRUM");
+        var soil = new Soil
+        {
+            Name = "Soil", Children = [new Physical
+            {
+                Name = "Physical", Thickness = [300],
+                Children = [new SoilCrop { Name = "STRUMSoil", XF = [1], KL = [1] }]
+            }]
+        };
+        row.Children.AddRange([tree, plant, soil]);
+        var solstice = new DateTime(2001, 6, 21);
+        var clock = new Clock { Name = "Clock", StartDate = solstice, EndDate = solstice };
+        var weather = new Models.Climate.Weather { Name = "Weather" };
+        var simulation = new Simulation
+        {
+            Name = "Simulation", Children = [clock, weather, new MockSummary { Name = "Summary" }, row, alley]
+        };
+        Node.Create(simulation);
+        Utilities.ResolveLinks(simulation);
+        // Establishment uses latitude to determine the winter solstice.
+        var weatherHeader = new ApsimTextFile();
+        weatherHeader.AddConstant("latitude", "-40", "degrees", "");
+        Utilities.InjectLink(weather, "reader", weatherHeader);
+        Utilities.CallEvent(clock, "SimulationCommencing");
+        Utilities.CallEvent(plant, "SimulationCommencing");
+        new Events(tree).PublishToModelAndChildren("StartOfSimulation", [tree, EventArgs.Empty]);
+        return plant;
     }
 
     public static Plant CreateGreenPasture(out EnergyBalance canopy)
