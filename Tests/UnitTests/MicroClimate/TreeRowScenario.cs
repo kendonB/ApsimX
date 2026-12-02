@@ -78,7 +78,7 @@ internal sealed class TreeRowScenario
         new Events(simulation).PublishToModelAndChildren("DoEnergyArbitration", [simulation, EventArgs.Empty]);
     }
 
-    public static Plant EstablishTree(StrumTreeInstance tree, RectangularZone row, RectangularZone alley)
+    public static Plant EstablishTree(StrumTreeInstance tree, RectangularZone row, RectangularZone alley, RectangularZone plantingZone = null)
     {
         var plant = Utilities.GetModelFromResource<Plant>("STRUM");
         var soil = new Soil
@@ -89,7 +89,7 @@ internal sealed class TreeRowScenario
                 Children = [new SoilCrop { Name = "STRUMSoil", XF = [1], KL = [1] }]
             }]
         };
-        row.Children.AddRange([tree, plant, soil]);
+        (plantingZone ?? row).Children.AddRange([tree, plant, soil]);
         var solstice = new DateTime(2001, 6, 21);
         var clock = new Clock { Name = "Clock", StartDate = solstice, EndDate = solstice };
         var weather = new Models.Climate.Weather { Name = "Weather" };
