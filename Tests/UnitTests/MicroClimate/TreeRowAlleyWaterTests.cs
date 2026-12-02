@@ -61,6 +61,8 @@ public class TreeRowAlleyWaterTests
         {
             Assert.That(report.Eop.AmountByZone[1], Is.EqualTo(6).Within(1e-9), "Reported alley potential transpiration (L)");
             Assert.That(arbitrator.WaterDemand.Amount, Is.EqualTo(6).Within(1e-9), "Pasture water request (L)");
+            Assert.That(arbitrator.WaterDemand.AmountByZone[0], Is.Zero.Within(1e-9), "Pasture demand attributed to the row (L)");
+            Assert.That(arbitrator.WaterDemand.AmountByZone[1], Is.EqualTo(6).Within(1e-9), "Pasture demand attributed to the alley (L)");
         }
     }
 
