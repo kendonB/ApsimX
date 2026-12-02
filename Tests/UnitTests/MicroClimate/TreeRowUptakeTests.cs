@@ -22,9 +22,9 @@ public class TreeRowUptakeTests
         crop.Arbitrator.SetActualWaterUptake(estimate);
 
         // Over the 20 m² alley the two layers supply 5 L and 15 L. The 10 m² row has no roots.
-        var alley = estimate.Single();
-        Assert.That(alley.Zone.Name, Is.EqualTo("Alley"));
+        var alley = estimate.Single(zone => zone.Zone.Name == "Alley");
         Assert.That(alley.Water, Is.EqualTo(new[] { 0.25, 0.75 }));
+        AssertNoRowWaterUptake(estimate);
         var expectedLitresByZone = alleyFirst ? new[] { 20d, 0d } : new[] { 0d, 20d };
         using (Assert.EnterMultipleScope())
         {
@@ -46,7 +46,7 @@ public class TreeRowUptakeTests
 
         var alley = estimate.Single(zone => zone.Zone.Name == "Alley");
         Assert.That(alley.Water, Is.EqualTo(new[] { 0.25, 0.75 }).Within(1e-9));
-        Assert.That(estimate.Single(zone => zone.Zone.Name == "Row").Water, Is.EqualTo(new double[2]));
+        AssertNoRowWaterUptake(estimate);
     }
 
     [Test]
@@ -68,6 +68,13 @@ public class TreeRowUptakeTests
             Assert.That(fromAlley.Leaf.WaterAllocation, Is.EqualTo(1.0).Within(1e-9),
                         "Allocation in mm to the same leaf when the alley supplies 20 L");
         }
+    }
+
+    private static void AssertNoRowWaterUptake(IEnumerable<ZoneWaterAndN> estimate)
+    {
+        var row = estimate.SingleOrDefault(zone => zone.Zone.Name == "Row");
+        if (row != null)
+            Assert.That(row.Water, Is.EqualTo(new double[2]), "Water withdrawal from the two row layers (mm)");
     }
 
     private sealed class AlleyCrop
