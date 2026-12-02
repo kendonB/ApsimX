@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using APSIM.Core;
 using Models.Core;
+using Models.Interfaces;
 using Models.PMF;
 using Models.PMF.Interfaces;
 using Models.PMF.Organs;
@@ -20,6 +21,40 @@ public class TreeRowWaterCompetitionTests
     [TestCase(false, TestName = "TreeConfinedToTheDryRowLeavesTheAlleyWaterToTheCrop")]
     public void UptakeRespectsRootAccessAndTheSharedAlleyWaterBudget(bool treeRootsInAlley)
     {
+        var (treeLitres, cropLitres, rowWater, alleyWater) = ArbitrateWater(treeRootsInAlley);
+        double removedLitres = (21 - alleyWater) * 20;
+        using (Assert.EnterMultipleScope())
+        {
+            if (treeRootsInAlley)
+                Assert.That(treeLitres, Is.Positive, "Tree uptake in litres");
+            else
+                Assert.That(treeLitres, Is.Zero, "Tree uptake in litres");
+            Assert.That(cropLitres, Is.Positive, "Alley crop uptake in litres");
+            Assert.That(rowWater, Is.EqualTo(20).Within(1e-9), "Row soil at the extraction limit");
+            Assert.That(removedLitres, Is.LessThanOrEqualTo(20 + 1e-9), "Litres withdrawn from the alley");
+            Assert.That(treeLitres + cropLitres,
+                        Is.EqualTo(removedLitres).Within(1e-9), "Total reported plant uptake in litres");
+        }
+    }
+
+    [Test]
+    public void SharedSoilWithdrawalsAreIndependentOfPlantRegistrationOrder()
+    {
+        var first = ArbitrateWater(treeRootsInAlley: true, treeKL: 0.1, cropKL: 0.9, treeFirst: true);
+        var second = ArbitrateWater(treeRootsInAlley: true, treeKL: 0.1, cropKL: 0.9, treeFirst: false);
+        Assert.That(first.treeLitres, Is.Positive);
+        Assert.That(first.cropLitres, Is.Positive);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.treeLitres, Is.EqualTo(first.treeLitres).Within(1e-9), "Tree uptake (L)");
+            Assert.That(second.cropLitres, Is.EqualTo(first.cropLitres).Within(1e-9), "Alley crop uptake (L)");
+            Assert.That(second.alleyWater, Is.EqualTo(first.alleyWater).Within(1e-9), "Remaining alley soil water (mm)");
+        }
+    }
+
+    private static (double treeLitres, double cropLitres, double rowWater, double alleyWater)
+        ArbitrateWater(bool treeRootsInAlley, double treeKL = 1, double cropKL = 1, bool? treeFirst = null)
+    {
         var tree = CreatePlant("Tree");
         var crop = CreatePlant("AlleyCrop");
         var row = CreateZone("Row", width: 1, tree);
@@ -32,8 +67,8 @@ public class TreeRowWaterCompetitionTests
         Node.Create(simulation);
         new Links().Resolve(simulation, allLinks: true);
 
-        var treeUptake = InitialisePlant(tree, row, treeRootsInAlley ? [row, alley] : [row]);
-        var cropUptake = InitialisePlant(crop, alley, [alley]);
+        var treeUptake = InitialisePlant(tree, row, treeRootsInAlley ? [row, alley] : [row], treeKL);
+        var cropUptake = InitialisePlant(crop, alley, [alley], cropKL);
         var rowWater = row.Node.FindChild<WaterBalance>(recurse: true);
         var alleyWater = alley.Node.FindChild<WaterBalance>(recurse: true);
         // Both plants stop extracting at 20 mm. The 20 m² alley has 1 mm (20 L) above that limit.
@@ -41,21 +76,15 @@ public class TreeRowWaterCompetitionTests
         alleyWater.Water = [21];
         var events = new Events(arbitrator);
         events.PublishToModelAndChildren("StartOfSimulation", [simulation, EventArgs.Empty]);
+        if (treeFirst.HasValue)
+        {
+            // Change the order of the two registered plants without changing either soil's index.
+            IUptake[] plants = treeFirst.Value ? [treeUptake, cropUptake] : [cropUptake, treeUptake];
+            Utilities.InjectLink(arbitrator, "uptakeModels", plants);
+        }
         events.PublishToModelAndChildren("DoWaterArbitration", [simulation, EventArgs.Empty]);
 
-        double removedLitres = (21 - alleyWater.SWmm[0]) * 20;
-        using (Assert.EnterMultipleScope())
-        {
-            if (treeRootsInAlley)
-                Assert.That(treeUptake.WaterUptake.Amount, Is.Positive, "Tree uptake in litres");
-            else
-                Assert.That(treeUptake.WaterUptake.Amount, Is.Zero, "Tree uptake in litres");
-            Assert.That(cropUptake.WaterUptake.Amount, Is.Positive, "Alley crop uptake in litres");
-            Assert.That(rowWater.SWmm[0], Is.EqualTo(20).Within(1e-9), "Row soil at the extraction limit");
-            Assert.That(removedLitres, Is.LessThanOrEqualTo(20 + 1e-9), "Litres withdrawn from the alley");
-            Assert.That(treeUptake.WaterUptake.Amount + cropUptake.WaterUptake.Amount,
-                        Is.EqualTo(removedLitres).Within(1e-9), "Total reported plant uptake in litres");
-        }
+        return (treeUptake.WaterUptake.Amount, cropUptake.WaterUptake.Amount, rowWater.SWmm[0], alleyWater.SWmm[0]);
     }
 
     private static Plant CreatePlant(string name) => new()
@@ -81,7 +110,7 @@ public class TreeRowWaterCompetitionTests
     }
 
     private static RootUptakesArbitrator InitialisePlant(Plant plant, RectangularZone plantedZone,
-                                                         RectangularZone[] rootedZones)
+                                                         RectangularZone[] rootedZones, double kl)
     {
         var roots = plant.Node.FindChild<RootNetwork>(recurse: true);
         var uptake = plant.Node.FindChild<RootUptakesArbitrator>();
@@ -97,7 +126,7 @@ public class TreeRowWaterCompetitionTests
             if (zone == plantedZone)
                 roots.PlantZone = state;
         }
-        roots.klByLayer = [1];
+        roots.klByLayer = [kl];
         roots.WaterTakenUp = new PlantWaterOrNDelta(rootedZones.Select(zone => zone.Area).ToList());
         return uptake;
     }
