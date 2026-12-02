@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using APSIM.Core;
 using Models.Core;
+using Models.Functions;
 using Models.PMF;
 using Models.Zones;
 using NUnit.Framework;
@@ -11,6 +13,37 @@ namespace UnitTests.MicroClimateTests;
 [TestFixture]
 public class TreeRowReportTests
 {
+    [Test]
+    public void ReportedGreenAlleyInterceptionAccountsForLightMissingFromBothSoils()
+    {
+        var grass = (Plant)Resource.Instance.GetModel("SPRUM");
+        var leaf = grass.Children.Single(child => child.Name == "Leaf");
+        var canopy = leaf.Children.OfType<EnergyBalance>().Single();
+        grass.Children = [leaf];
+        leaf.Children = [canopy];
+        canopy.Children = [new Constant("GreenCover", 0.5), new Constant("StomatalConductanceCO2Modifier", 1)];
+        canopy.Height = canopy.Depth = 500;
+        canopy.LAI = 1;
+        canopy.R50 = 100;
+
+        var tree = new TreeRowCanopy { Name = "TransparentTree", Height = 3000, Depth = 2000, Width = 2000 };
+        var report = new ZoneAgregate { Name = "ZoneAgregate" };
+        var scenario = new TreeRowScenario(2, 3, tree, grass, length: 1, report: report);
+        var events = new Events(report);
+        object[] args = [report, EventArgs.Empty];
+        events.PublishToModelAndChildren("FinalInitialise", args);
+        scenario.RunEnergyBalance();
+        events.PublishToModelAndChildren("DoReportCalculations", args);
+
+        // With a transparent tree and green grass, only the grass intercepts light above the soil.
+        var soil = scenario.MicroClimate.SurfaceRS;
+        double grassMJ = 100 - 2 * soil[0] - 3 * soil[1];
+        Assert.That(report.Ro.AmountByZone, Is.EqualTo(new[] { 40d, 60d }).Within(1e-8));
+        Assert.That(grassMJ, Is.Positive);
+        Assert.That(report.Ri.AmountByZone[1], Is.EqualTo(grassMJ).Within(1e-8),
+                    "Green alley interception reported for the 100 MJ orchard cell (MJ)");
+    }
+
     [Test]
     public void OrchardReportIncludesLightInterceptedByStrumWood()
     {

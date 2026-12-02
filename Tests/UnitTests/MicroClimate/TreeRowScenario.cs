@@ -21,7 +21,7 @@ internal sealed class TreeRowScenario
     public MockWeather Weather { get; }
 
     public TreeRowScenario(double rowWidth, double? alleyWidth, IModel tree, IModel alleyVegetation,
-                           double length = 20, bool alleyFirst = false)
+                           double length = 20, bool alleyFirst = false, ZoneAgregate report = null)
     {
         var clock = new MockClock { Name = "Clock", Today = new DateTime(2025, 1, 15) };
         Weather = new MockWeather
@@ -56,6 +56,8 @@ internal sealed class TreeRowScenario
         }
         else
             simulation.Children.Add(Row);
+        if (report != null)
+            simulation.Children.Add(report);
         Node.Create(simulation);
         new Links().Resolve(simulation, allLinks: true);
     }
